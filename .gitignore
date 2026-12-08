@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.ofp
+*.mp4
+*.mkv
+*.mov
+*.avi
+*.wav
+*.mp3
+.venv/
+venv/
+dist/
+build/
+*.spec
+.idea/
+.vscode/
