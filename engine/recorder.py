@@ -6,14 +6,14 @@ import re
 import subprocess
 from typing import Optional
 
-from core.platform_utils import is_windows, popen_kwargs
+from core.platform_utils import is_windows, popen_kwargs, resolve_bin
 
 
 def _detect_windows_audio_device() -> Optional[str]:
     """Find first available DirectShow audio input device on Windows."""
     try:
         res = subprocess.run(
-            ["ffmpeg", "-list_devices", "true", "-f", "dshow", "-i", "dummy"],
+            [resolve_bin("ffmpeg"), "-list_devices", "true", "-f", "dshow", "-i", "dummy"],
             capture_output=True, text=True, timeout=5, **popen_kwargs()
         )
         in_audio = False
@@ -46,7 +46,7 @@ class ScreenRecorder:
         if self.is_recording:
             return
         self.output_path = out_path
-        cmd = ["ffmpeg", "-y"]
+        cmd = [resolve_bin("ffmpeg"), "-y"]
 
         if is_windows():
             cmd += ["-f", "gdigrab", "-framerate", str(fps)]

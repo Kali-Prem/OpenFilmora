@@ -7,6 +7,7 @@ from typing import Callable, Dict, List, Optional
 import numpy as np
 
 from core.models import Clip
+from core.platform_utils import popen_kwargs, resolve_bin
 
 EQ_FREQS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
 
@@ -46,12 +47,12 @@ def extract_waveform_peaks(path: str, num_bins: int = 160) -> List[float]:
     if not path:
         return []
     cmd = [
-        "ffmpeg", "-v", "quiet", "-i", path,
+        resolve_bin("ffmpeg"), "-v", "quiet", "-i", path,
         "-vn", "-sn", "-dn",
         "-ac", "1", "-ar", "4000", "-f", "s16le", "pipe:1"
     ]
     try:
-        res = subprocess.run(cmd, capture_output=True, timeout=30)
+        res = subprocess.run(cmd, capture_output=True, timeout=30, **popen_kwargs())
         if res.returncode != 0 or not res.stdout:
             return []
         samples = np.frombuffer(res.stdout, dtype=np.int16).astype(np.float32)

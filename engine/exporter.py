@@ -15,7 +15,7 @@ from typing import List, Optional, Tuple
 from PySide6.QtCore import QThread, Signal
 
 from core.models import Clip, MediaType, Project, TrackType
-from core.platform_utils import is_windows, popen_kwargs
+from core.platform_utils import is_windows, popen_kwargs, resolve_bin
 from engine.audio import build_audio_filterchain
 from engine.compositor import FrameCompositor
 
@@ -24,19 +24,20 @@ from engine.compositor import FrameCompositor
 def detect_gpu_encoder() -> Optional[str]:
     """Probe working GPU H.264 encoder on Windows (NVENC/AMF/QSV) or Linux (NVENC/VAAPI)."""
     candidates = ("h264_nvenc", "h264_amf", "h264_qsv") if is_windows() else ("h264_nvenc", "h264_vaapi")
+    ff = resolve_bin("ffmpeg")
     for enc in candidates:
         try:
             if enc == "h264_vaapi":
                 if not os.path.exists("/dev/dri/renderD128"):
                     continue
                 cmd = [
-                    "ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=duration=0.1:size=320x180:rate=30",
+                    ff, "-y", "-f", "lavfi", "-i", "testsrc=duration=0.1:size=320x180:rate=30",
                     "-vaapi_device", "/dev/dri/renderD128", "-vf", "format=nv12,hwupload",
                     "-c:v", "h264_vaapi", "-f", "null", "-"
                 ]
             else:
                 cmd = [
-                    "ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=duration=0.1:size=320x180:rate=30",
+                    ff, "-y", "-f", "lavfi", "-i", "testsrc=duration=0.1:size=320x180:rate=30",
                     "-c:v", enc, "-f", "null", "-"
                 ]
             res = subprocess.run(cmd, capture_output=True, timeout=5, **popen_kwargs())
@@ -286,7 +287,7 @@ class ExportWorker(QThread):
         label = "Full GPU VAAPI (Low CPU)" if full_gpu else (f"GPU ({gpu_enc})" if gpu_enc else f"FFmpeg ({self.preset})")
         self.progress.emit(10, f"Fast exporting via {label}...")
 
-        cmd = ["ffmpeg", "-y", "-progress", "pipe:1", "-nostats", "-threads", "2"]
+        cmd = [resolve_bin("ffmpeg"), "-y", "-progress", "pipe:1", "-nostats", "-threads", "2"]
         filter_parts = []
         v_inputs = []
         temp_pngs: List[str] = []
@@ -422,11 +423,11 @@ class ExportWorker(QThread):
                     self.failed.emit("No audio clips found on timeline.")
                     return
                 self.progress.emit(60, f"Encoding {os.path.basename(self.out_path)}...")
-                cmd = ["ffmpeg", "-y", "-i", temp_audio, "-c:a", self.acodec]
+                cmd = [resolve_bin("ffmpeg"), "-y", "-i", temp_audio, "-c:a", self.acodec]
                 if self.acodec == "libmp3lame":
                     cmd += ["-b:a", "320k"]
                 cmd.append(self.out_path)
-                res = subprocess.run(cmd, capture_output=True, text=True)
+                res = subprocess.run(cmd, capture_output=True, text=True, **popen_kwargs())
                 if res.returncode != 0:
                     self.failed.emit(f"Audio export failed: {res.stderr[-300:]}")
                     return
@@ -527,7 +528,7 @@ class ExportWorker(QThread):
 
     def _run_single_compositor(self, total_frames: int, gpu_enc: Optional[str], temp_audio: Optional[str]):
         cmd = [
-            "ffmpeg", "-y",
+            resolve_bin("ffmpeg"), "-y",
             "-f", "rawvideo", "-vcodec", "rawvideo", "-pix_fmt", "bgr24",
             "-s", f"{self.width}x{self.height}", "-r", f"{self.fps}", "-i", "pipe:0",
         ]
@@ -576,7 +577,7 @@ class ExportWorker(QThread):
         self.finished_ok.emit(self.out_path)
 
     def _mix_audio(self, clips: List[Clip], total_dur: float, out_wav: str) -> bool:
-        cmd = ["ffmpeg", "-y"]
+        cmd = [resolve_bin("ffmpeg"), "-y"]
         filter_parts = []
         mix_inputs = []
         for idx, c in enumerate(clips):
@@ -599,5 +600,5 @@ class ExportWorker(QThread):
             "-map", "[aout]", "-t", f"{total_dur:.3f}",
             "-ar", str(self.project.sample_rate), "-ac", "2", out_wav
         ]
-        res = subprocess.run(cmd, capture_output=True)
+        res = subprocess.run(cmd, capture_output=True, **popen_kwargs())
         return res.returncode == 0

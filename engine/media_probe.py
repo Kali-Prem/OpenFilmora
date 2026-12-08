@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Optional
 
 from core.models import MediaItem, MediaType
+from core.platform_utils import popen_kwargs, resolve_bin
 
 CACHE_DIR = Path(tempfile.gettempdir()) / "openfilmora_cache"
 CACHE_DIR.mkdir(parents=True, exist_ok=True)
@@ -51,11 +52,11 @@ def probe_media(path: str) -> MediaItem:
         return item
 
     cmd = [
-        "ffprobe", "-v", "quiet", "-print_format", "json",
+        resolve_bin("ffprobe"), "-v", "quiet", "-print_format", "json",
         "-show_format", "-show_streams", item.path
     ]
     try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=10)
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=10, **popen_kwargs())
         if res.returncode == 0:
             info = json.loads(res.stdout)
             fmt = info.get("format", {})
@@ -93,11 +94,11 @@ def generate_thumbnail(path: str, item_id: str, time_sec: float = 0.5) -> str:
     if os.path.exists(out_path):
         return out_path
     cmd = [
-        "ffmpeg", "-y", "-ss", f"{time_sec:.2f}", "-i", path,
+        resolve_bin("ffmpeg"), "-y", "-ss", f"{time_sec:.2f}", "-i", path,
         "-vframes", "1", "-vf", "scale=320:-1", "-q:v", "4", out_path
     ]
     try:
-        subprocess.run(cmd, capture_output=True, timeout=10)
+        subprocess.run(cmd, capture_output=True, timeout=10, **popen_kwargs())
         if os.path.exists(out_path):
             return out_path
     except Exception:
@@ -111,12 +112,12 @@ def generate_proxy(path: str, item_id: str) -> Optional[str]:
     if os.path.exists(out_path):
         return out_path
     cmd = [
-        "ffmpeg", "-y", "-hwaccel", "auto", "-i", path,
+        resolve_bin("ffmpeg"), "-y", "-hwaccel", "auto", "-i", path,
         "-vf", "scale=-2:720", "-threads", "2", "-c:v", "libx264", "-preset", "veryfast",
         "-g", "15", "-crf", "18", "-an", out_path
     ]
     try:
-        res = subprocess.run(cmd, capture_output=True, timeout=120)
+        res = subprocess.run(cmd, capture_output=True, timeout=120, **popen_kwargs())
         if res.returncode == 0 and os.path.exists(out_path):
             return out_path
     except Exception:

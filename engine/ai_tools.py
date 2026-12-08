@@ -6,6 +6,7 @@ import subprocess
 from typing import Callable, List, Optional, Tuple
 import cv2
 import numpy as np
+from core.platform_utils import popen_kwargs, resolve_bin
 
 
 def detect_scenes(
@@ -138,7 +139,7 @@ def detect_beats(
     duration_sec: Optional[float] = None,
 ) -> List[float]:
     """Detect rhythmic audio beats/onsets (source-relative seconds) using energy flux."""
-    cmd = ["ffmpeg", "-v", "quiet"]
+    cmd = [resolve_bin("ffmpeg"), "-v", "quiet"]
     if start_sec > 0:
         cmd += ["-ss", f"{start_sec:.3f}"]
     if duration_sec and duration_sec > 0:
@@ -146,7 +147,7 @@ def detect_beats(
     cmd += ["-i", media_path, "-ac", "1", "-ar", "11025", "-f", "s16le", "pipe:1"]
 
     try:
-        res = subprocess.run(cmd, capture_output=True, timeout=20)
+        res = subprocess.run(cmd, capture_output=True, timeout=20, **popen_kwargs())
         if res.returncode != 0 or not res.stdout:
             return []
         samples = np.frombuffer(res.stdout, dtype=np.int16).astype(np.float32) / 32768.0
@@ -183,7 +184,7 @@ def detect_silence(
     duration_sec: Optional[float] = None,
 ) -> List[Tuple[float, float]]:
     """Return list of (start_sec, end_sec) silent intervals (source-relative) using FFmpeg silencedetect."""
-    cmd = ["ffmpeg"]
+    cmd = [resolve_bin("ffmpeg")]
     if start_sec > 0:
         cmd += ["-ss", f"{start_sec:.3f}"]
     if duration_sec and duration_sec > 0:
@@ -194,7 +195,7 @@ def detect_silence(
         "-f", "null", "-"
     ]
     try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=30, **popen_kwargs())
         text = res.stderr
         starts = [start_sec + float(x) for x in re.findall(r"silence_start:\s*([0-9.]+)", text)]
         ends = [start_sec + float(x) for x in re.findall(r"silence_end:\s*([0-9.]+)", text)]
@@ -313,9 +314,9 @@ def detect_highlights(
 
 def measure_loudness_gain(media_path: str, target_lufs: float = -14.0) -> float:
     """Measure integrated LUFS via FFmpeg volumedetect/ebur128 and return linear volume multiplier."""
-    cmd = ["ffmpeg", "-i", media_path, "-af", "volumedetect", "-f", "null", "-"]
+    cmd = [resolve_bin("ffmpeg"), "-i", media_path, "-af", "volumedetect", "-f", "null", "-"]
     try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=25)
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=25, **popen_kwargs())
         m = re.search(r"mean_volume:\s*([-0-9.]+)\s*dB", res.stderr)
         if not m:
             return 1.0

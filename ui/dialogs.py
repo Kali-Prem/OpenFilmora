@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.models import Project
+from core.platform_utils import default_export_dir
 from core.presets import ASPECT_RATIOS, EXPORT_PRESETS
 from engine.exporter import ExportWorker
 from engine.recorder import ScreenRecorder
@@ -94,7 +95,7 @@ class ExportDialog(QDialog):
         self.cmb_preset.currentTextChanged.connect(self._on_preset)
 
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        default_out = _unique_export_path(os.path.expanduser(f"~/Desktop/export_{ts}.mp4"))
+        default_out = _unique_export_path(os.path.join(default_export_dir(), f"export_{ts}.mp4"))
         self.ed_path = QLineEdit(default_out)
         btn_browse = QPushButton("Browse...")
         btn_browse.clicked.connect(self._browse)
@@ -224,7 +225,7 @@ class ScreenRecordDialog(QDialog):
 
         v = QVBoxLayout(self)
         f = QFormLayout()
-        self.ed_out = QLineEdit(os.path.expanduser("~/Desktop/screen_recording.mp4"))
+        self.ed_out = QLineEdit(os.path.join(default_export_dir(), "screen_recording.mp4"))
         self.sp_fps = QSpinBox()
         self.sp_fps.setRange(10, 60)
         self.sp_fps.setValue(30)

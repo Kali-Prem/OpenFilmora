@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.models import Clip, MediaType, Project, TrackType
-from core.platform_utils import popen_kwargs
+from core.platform_utils import popen_kwargs, resolve_bin
 from engine.compositor import FrameCompositor
 
 
@@ -156,7 +156,7 @@ class PlaybackThread(QThread):
                                 f"pad={pw}:{ph}:(ow-iw)/2:(oh-ih)/2:black,fps={fps}"
                             )
                             cmd = [
-                                "ffmpeg", "-loglevel", "quiet",
+                                resolve_bin("ffmpeg"), "-loglevel", "quiet",
                                 "-hwaccel", "auto", "-re",
                                 "-ss", f"{src_t:.3f}", "-t", f"{rem_t:.3f}",
                                 "-threads", "2", "-i", fast_c.source_path,
@@ -519,7 +519,7 @@ class PreviewPlayer(QWidget):
             rem_dur = max(0.1, c.end_time - timeline_time)
             vol = max(0, min(200, int(c.audio.volume * 100)))
             cmd = [
-                "ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet",
+                resolve_bin("ffplay"), "-nodisp", "-autoexit", "-loglevel", "quiet",
                 "-vn", "-ss", f"{src_t:.3f}", "-t", f"{rem_dur:.3f}",
                 "-volume", str(vol), c.source_path
             ]
