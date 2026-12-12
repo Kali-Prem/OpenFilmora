@@ -147,7 +147,7 @@ Download the standalone Windows `.exe` directly (no Python installation required
 ## Author & License
 
 - **Author**: Prem Kumar ([GitHub: @Kali-Prem](https://github.com/Kali-Prem))
-- **License**: Released under the **Apache License 2.0** (see [LICENSE](LICENSE) and [NOTICE](NOTICE)). Any redistribution or fork must preserve original attribution to **Prem Kumar (@Kali-Prem)** and mark any modified files.
+- **License**: Released under the **MIT LICENSE** 
 
 ---
 
